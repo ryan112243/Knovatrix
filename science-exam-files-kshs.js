@@ -404,5 +404,30 @@ school.files["103"] = [
     path: "files/science-class/kshs/103/103高雄中學科學班數學試題整理版.pdf"
   }
 ];
+  const solutionSubjects = {
+    "103": ["math"],
+    "104": ["biology", "chemistry", "math", "physics"],
+    "105": ["biology", "chemistry", "math", "physics"],
+    "106": ["chemistry", "physics"],
+    "107": ["biology", "chemistry", "math", "physics"],
+    "108": ["biology", "chemistry", "math", "physics"],
+    "109": ["biology", "chemistry", "math", "physics"],
+    "110": ["biology", "chemistry", "math", "physics"],
+    "111": ["biology", "chemistry", "math", "physics"],
+    "112": ["biology", "chemistry", "math", "physics"],
+    "113": ["biology", "chemistry", "math", "physics"],
+    "114": ["biology", "chemistry", "math", "physics"],
+  };
+  const solutionLabels = { math: "數學", biology: "生物", chemistry: "化學", physics: "物理" };
+  const solutionAssetBase = "https://raw.githubusercontent.com/ryan112243/Knovatrix/codex/science-class-solution-assets/files/science-class/";
+  for (const [year, subjects] of Object.entries(solutionSubjects)) {
+    const yearFiles = school.files[year] ||= [];
+    for (const subject of subjects) yearFiles.push({
+      label: `${solutionLabels[subject]}初試詳解`,
+      url: `${solutionAssetBase}kshs/solutions/${year}/${year}-kshs-${subject}-solution.docx`,
+      type: "solution"
+    });
+  }
+
 })();
 

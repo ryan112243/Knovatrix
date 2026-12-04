@@ -106,4 +106,34 @@
     ]
   };
   school.archiveYears = [115, ...Object.keys(school.files).map(Number).sort((a, b) => b - a)];
+  const solutionSubjects = {
+    "98": ["math"],
+    "99": ["math"],
+    "100": ["math"],
+    "101": ["math"],
+    "102": ["math"],
+    "103": ["math"],
+    "104": ["math"],
+    "105": ["math"],
+    "106": ["biology", "chemistry", "math", "physics"],
+    "107": ["math"],
+    "108": ["math"],
+    "109": ["biology", "chemistry", "math", "physics"],
+    "110": ["biology", "chemistry", "math", "physics"],
+    "111": ["biology", "chemistry", "math", "physics"],
+    "112": ["biology", "chemistry", "math", "physics"],
+    "113": ["biology", "chemistry", "math", "physics"],
+    "114": ["biology", "chemistry", "math", "physics"],
+  };
+  const solutionLabels = { math: "數學", biology: "生物", chemistry: "化學", physics: "物理" };
+  const solutionAssetBase = "https://raw.githubusercontent.com/ryan112243/Knovatrix/codex/science-class-solution-assets/files/science-class/";
+  for (const [year, subjects] of Object.entries(solutionSubjects)) {
+    const yearFiles = school.files[year] ||= [];
+    for (const subject of subjects) yearFiles.push({
+      label: `${solutionLabels[subject]}初試詳解`,
+      url: `${solutionAssetBase}cksh/solutions/${year}/${year}-cksh-${subject}-solution.docx`,
+      type: "solution"
+    });
+  }
+
 })();

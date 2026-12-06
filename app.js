@@ -974,7 +974,7 @@ function aboutPage() {
 }
 
 function resourcesPage() {
-  return `<section class="page-hero"><div class="wrap reveal"><p class="eyebrow">More Learning Resources</p><h1>更多學習資源</h1><p class="lead">整理值得參考的學習網站與工具，方便你延伸探索。</p></div></section><section class="section"><div class="wrap"><div class="callout"><div><p class="eyebrow">Knovatrix × TeachMart</p><h2>國中數學主題講義</h2><p>依數學單元整理，包含重點整理、例題、練習與解答。各冊內容、價格與購買方式請見 TeachMart 資源頁。</p></div><a class="button" href="https://shop-teachmart.com/s/cQsaSF?tab=materials" target="_blank" rel="noopener noreferrer">前往 TeachMart 資源頁 ↗</a></div></div></section>`;
+  return `<section class="page-hero"><div class="wrap reveal"><p class="eyebrow">More Learning Resources</p><h1>更多學習資源</h1><p class="lead">整理值得參考的學習網站與工具，方便你延伸探索。</p></div></section><section class="section"><div class="wrap"><div class="callout"><div><p class="eyebrow">TeachMart</p><h2>台灣原創數位教材市集</h2><p>TeachMart 提供國小至高中等不同階段的原創講義、教材、學習單與考試資源，學生和家長可依需求瀏覽，並依各教材授權線上閱讀或下載。</p><p><strong>免責聲明：</strong>TeachMart 為外部教材平台；商品內容、價格、購買與下載方式及平台服務，請以 TeachMart 頁面公告為準。Knovatrix 僅提供平台資訊與連結。</p><a href="https://ryan112243.github.io/Knovatrix/#/">回 Knovatrix 首頁</a></div><a class="button" href="https://shop-teachmart.com/s/cQsaSF?tab=materials" target="_blank" rel="noopener noreferrer">瀏覽 TeachMart 教材市集 ↗</a></div></div></section>`;
 }
 
 function contributePage() {

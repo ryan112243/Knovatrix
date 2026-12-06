@@ -974,7 +974,7 @@ function aboutPage() {
 }
 
 function resourcesPage() {
-  return `<section class="page-hero"><div class="wrap reveal"><p class="eyebrow">More Learning Resources</p><h1>更多學習資源</h1><p class="lead">整理值得參考的學習網站與工具，方便你延伸探索。</p></div></section><section class="section"><div class="wrap"><div class="home-empty"><b>外部資源整理中</b><p>完成確認後，會陸續加入值得推薦的學習網站。</p></div></div></section>`;
+  return `<section class="page-hero"><div class="wrap reveal"><p class="eyebrow">More Learning Resources</p><h1>更多學習資源</h1><p class="lead">整理值得參考的學習網站與工具，方便你延伸探索。</p></div></section><section class="section"><div class="wrap"><div class="callout"><div><p class="eyebrow">Knovatrix × TeachMart</p><h2>國中數學主題講義</h2><p>依數學單元整理，包含重點整理、例題、練習與解答。各冊內容、價格與購買方式請見 TeachMart 資源頁。</p></div><a class="button" href="https://shop-teachmart.com/s/cQsaSF?tab=materials" target="_blank" rel="noopener noreferrer">前往 TeachMart 資源頁 ↗</a></div></div></section>`;
 }
 
 function contributePage() {

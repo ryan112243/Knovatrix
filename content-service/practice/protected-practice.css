@@ -1,0 +1,12 @@
+.practice-access-dialog {
+  width: min(420px, calc(100% - 32px));
+  border: 1px solid #aab7cb;
+  border-radius: 14px;
+  padding: 22px;
+  color: #17243b;
+  background: white;
+}
+.practice-access-dialog::backdrop { background: rgb(20 32 52 / 45%); }
+.practice-access-dialog form { display: grid; gap: 12px; }
+.practice-access-dialog label { display: grid; gap: 6px; }
+.practice-access-dialog input, .practice-access-dialog button { font: inherit; padding: 8px; }

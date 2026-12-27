@@ -1,0 +1,16 @@
+.protected-access-dialog {
+  width: min(420px, calc(100% - 32px));
+  border: 1px solid #ccd5e4;
+  border-radius: 14px;
+  padding: 22px;
+  color: #17243b;
+  background: white;
+}
+.protected-access-dialog::backdrop { background: rgb(20 32 52 / 45%); }
+.protected-access-dialog label { display: grid; gap: 6px; }
+.protected-access-dialog input { font: inherit; padding: 8px; border: 1px solid #aab7cb; border-radius: 6px; }
+.protected-access-dialog button, .protected-note-panel button {
+  font: inherit; padding: 8px 14px; margin-right: 8px; border: 0; border-radius: 7px;
+  background: #244d9a; color: white; cursor: pointer;
+}
+.protected-access-dialog button:disabled { opacity: .6; cursor: wait; }

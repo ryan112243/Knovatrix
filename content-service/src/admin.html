@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knovatrix 檔案管理</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f3f5fa; color: #17243b; font: 16px/1.6 system-ui, sans-serif; }
+    main { max-width: 820px; margin: 36px auto; padding: 0 16px; }
+    section { background: white; border: 1px solid #dbe2ee; border-radius: 14px; padding: 20px; margin: 16px 0; }
+    h1, h2 { line-height: 1.3; margin: 0 0 12px; }
+    label { display: block; margin: 10px 0; }
+    input, select, button { font: inherit; max-width: 100%; }
+    input, select { padding: 8px; border: 1px solid #aab7cb; border-radius: 6px; }
+    button { background: #244d9a; color: white; padding: 8px 14px; border: 0; border-radius: 7px; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; }
+    li { padding: 10px 0; border-bottom: 1px solid #dbe2ee; overflow-wrap: anywhere; }
+    ul { list-style: none; padding: 0; }
+    small { color: #50617a; }
+    #status { min-height: 1.6em; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1 id="title">Knovatrix 檔案管理</h1>
+  <p>存取碼只保留在目前頁面的記憶體中，重新整理後需再次輸入。</p>
+  <section>
+    <h2>登入</h2>
+    <form id="login">
+      <label>存取碼 <input id="token" type="password" autocomplete="off" required minlength="32"></label>
+      <button>讀取檔案清單</button>
+    </form>
+  </section>
+  <section id="uploadSection" hidden>
+    <h2>新增檔案</h2>
+    <form id="upload">
+      <label>分類
+        <select id="category">
+          <option>學習重點</option><option>題目</option><option>詳解</option><option>其他</option>
+        </select>
+      </label>
+      <label>選擇檔案 <input id="file" type="file" required></label>
+      <small>單檔上限 20 MiB。上傳後清單可能需要稍候才會更新。</small>
+      <p><button>上傳檔案</button></p>
+    </form>
+  </section>
+  <section>
+    <h2>檔案清單</h2>
+    <p id="status" role="status" aria-live="polite"></p>
+    <ul id="files"></ul>
+    <button id="more" hidden>載入下一頁</button>
+  </section>
+</main>
+<script>
+  const isAdmin = location.pathname === '/admin';
+  const base = isAdmin ? '/admin/files' : '/api/files';
+  const el = id => document.getElementById(id);
+  let token = '';
+  let cursor = null;
+  if (!isAdmin) el('title').textContent = 'Knovatrix 檔案閱覽';
+  function setStatus(message) { el('status').textContent = message; }
+  async function call(path, options = {}) {
+    const response = await fetch(path, {
+      ...options,
+      headers: { Authorization: 'Bearer ' + token },
+      cache: 'no-store'
+    });
+    if (!response.ok) {
+      let message = '請求失敗 (' + response.status + ')';
+      try { message = (await response.json()).error || message; } catch {}
+      throw new Error(message);
+    }
+    return response;
+  }
+  async function download(file) {
+    const response = await call(base + '/' + file.id);
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function load(next = false) {
+    const response = await call(base + (next && cursor ? '?cursor=' + encodeURIComponent(cursor) : ''));
+    const data = await response.json();
+    if (!next) el('files').replaceChildren();
+    for (const file of data.files) {
+      const li = document.createElement('li');
+      const description = document.createElement('span');
+      description.textContent = (file.category || '其他') + ' · ' + (file.name || file.id) + ' ';
+      const button = document.createElement('button');
+      button.textContent = '下載';
+      button.onclick = () => download(file).catch(error => setStatus(error.message));
+      li.append(description, button);
+      el('files').append(li);
+    }
+    cursor = data.cursor;
+    el('more').hidden = !cursor;
+    setStatus(el('files').children.length ? '已載入檔案清單。' : '目前沒有檔案。');
+    el('uploadSection').hidden = !isAdmin;
+  }
+  el('login').onsubmit = event => {
+    event.preventDefault();
+    token = el('token').value.trim();
+    el('token').value = '';
+    load().catch(error => {
+      token = '';
+      el('uploadSection').hidden = true;
+      el('files').replaceChildren();
+      el('more').hidden = true;
+      setStatus(error.message);
+    });
+  };
+  el('more').onclick = () => load(true).catch(error => setStatus(error.message));
+  el('upload').onsubmit = async event => {
+    event.preventDefault();
+    const file = el('file').files[0];
+    if (!file || file.size === 0 || file.size > 20 * 1024 * 1024) {
+      setStatus('請選擇 1 位元組至 20 MiB 的檔案。');
+      return;
+    }
+    const button = el('upload').querySelector('button');
+    button.disabled = true;
+    try {
+      const query = new URLSearchParams({ name: file.name, category: el('category').value });
+      await call(base + '?' + query, { method: 'POST', body: file });
+      el('file').value = '';
+      await load();
+      setStatus('上傳成功。清單可能需要稍候才會更新。');
+    } catch (error) { setStatus(error.message); }
+    finally { button.disabled = false; }
+  };
+</script>
+</body>
+</html>

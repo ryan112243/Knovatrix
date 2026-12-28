@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)]
     [ValidateSet('Notes', 'Files', 'Practice')]
     [string]$Kind,
-    [switch]$PlanOnly
+    [switch]$PlanOnly,
+    [switch]$Publish
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -13,9 +14,10 @@ function Write-JsonFile($file, $value) {
     [IO.File]::WriteAllText($temp, ($value | ConvertTo-Json -Depth 20 -Compress), [Text.UTF8Encoding]::new($false))
     Move-Item -LiteralPath $temp -Destination $file -Force
 }
-function Invoke-ContentRequest($uri, $method, $body = $null) {
+function Invoke-ContentRequest($uri, $method, $body = $null, [switch]$Anonymous) {
     for ($attempt = 0; $attempt -lt 6; $attempt++) {
         $args = @{ Uri = $uri; Method = $method; Headers = $headers; SkipHttpErrorCheck = $true }
+        if ($Anonymous) { $args.Headers = @{} }
         if ($null -ne $body) { $args.Body = $body; $args.ContentType = 'application/octet-stream' }
         $response = Invoke-WebRequest @args
         if ($response.StatusCode -eq 404 -and $method -eq 'GET' -and $attempt -lt 5) {
@@ -101,7 +103,8 @@ foreach ($job in $jobs) {
     if (-not $id) {
         $name = [uri]::EscapeDataString($job.name)
         $category = [uri]::EscapeDataString($job.category)
-        $response = Invoke-ContentRequest "$origin/admin/files?name=$name&category=$category" 'POST' $bytes
+        $visibility = if ($Publish) { 'public' } else { 'private' }
+        $response = Invoke-ContentRequest "$origin/admin/files?name=$name&category=$category&visibility=$visibility" 'POST' $bytes
         $id = ($response.Content | ConvertFrom-Json).id
         if ($id -notmatch '^[a-f0-9-]{36}$') { throw 'Invalid upload response. Check the admin list before retrying.' }
         $checkpoint[$job.hash] = $id
@@ -110,10 +113,26 @@ foreach ($job in $jobs) {
     $download = Invoke-ContentRequest "$origin/admin/files/$id" 'GET'
     $remoteBytes = $download.RawContentStream.ToArray()
     if ((Get-BytesHash $remoteBytes) -ne $job.hash) { throw 'Remote checksum mismatch. Stop and inspect the upload.' }
+    if ($Publish) {
+        if ($download.Headers['X-Content-Visibility'] -ne 'public') {
+            $null = Invoke-ContentRequest "$origin/admin/files/$id/publish" 'POST'
+        }
+        $publicDownload = Invoke-ContentRequest "$origin/public/files/$id" 'GET' -Anonymous
+        if ((Get-BytesHash ($publicDownload.RawContentStream.ToArray())) -ne $job.hash) {
+            throw 'Public checksum mismatch. Stop and inspect the upload.'
+        }
+    }
     if ($Kind -eq 'Files') { $mapping[$job.relative] = $id }
     if ($Kind -eq 'Practice') { $practiceMapping[$job.group][$job.key] = $id }
     $done++
     Write-Progress -Activity '上傳並驗證教材' -Status "$done / $($jobs.Count)" -PercentComplete (100 * $done / $jobs.Count)
+}
+if (-not $Publish) {
+    Write-Progress -Activity '上傳並驗證教材' -Completed
+    Write-Output "Verified $done private items. No public manifest was prepared."
+    $token = $null
+    $headers = $null
+    return
 }
 if ($Kind -eq 'Notes') {
     foreach ($key in $plan.entries.Keys) {

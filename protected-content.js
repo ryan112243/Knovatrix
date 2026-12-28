@@ -7,9 +7,6 @@
     /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value);
   if (!origin) return;
 
-  let token = '';
-  let pending = null;
-  let dialog;
   const noteActions = new Map();
   const loaded = new Set();
   const slots = {
@@ -35,17 +32,12 @@
     const name = slots[level]?.[subject];
     return name ? window[name] : null;
   }
-  async function getFile(id, code) {
+  function fileUrl(id) {
     if (!validId(id)) throw new Error('檔案識別碼無效');
-    const response = await fetch(new URL('/api/files/' + id, origin), {
-      headers: { Authorization: 'Bearer ' + code },
-      credentials: 'omit', cache: 'no-store', redirect: 'error',
-    });
-    if (response.status === 401) {
-      const error = new Error('閱覽碼無效，請重新輸入。');
-      error.auth = true;
-      throw error;
-    }
+    return new URL('/public/files/' + id, origin).href;
+  }
+  async function getFile(id) {
+    const response = await fetch(fileUrl(id), { credentials: 'omit', cache: 'no-store', redirect: 'error' });
     if (!response.ok) throw new Error('教材暫時無法取得（' + response.status + '）。');
     return response;
   }
@@ -69,69 +61,8 @@
     for (const child of input.content.childNodes) copy(child, output);
     return output.innerHTML;
   }
-  function ensureDialog() {
-    if (dialog) return;
-    dialog = document.createElement('dialog');
-    dialog.className = 'protected-access-dialog';
-    const form = document.createElement('form');
-    const heading = document.createElement('h2');
-    heading.textContent = '開啟受保護教材';
-    const label = document.createElement('label');
-    label.textContent = '閱覽碼 ';
-    const input = document.createElement('input');
-    input.type = 'password';
-    input.autocomplete = 'off';
-    input.required = true;
-    label.append(input);
-    const message = document.createElement('p');
-    message.setAttribute('role', 'status');
-    const submit = document.createElement('button');
-    submit.type = 'submit';
-    submit.textContent = '開啟教材';
-    const cancel = document.createElement('button');
-    cancel.type = 'button';
-    cancel.textContent = '取消';
-    cancel.onclick = () => dialog.close();
-    form.append(heading, label, message, submit, cancel);
-    dialog.append(form);
-    document.body.append(dialog);
-    dialog.addEventListener('close', () => {
-      pending = null;
-      input.value = '';
-      message.textContent = '';
-    });
-    form.onsubmit = async event => {
-      event.preventDefault();
-      if (!pending) return;
-      const candidate = input.value.trim();
-      const action = pending;
-      submit.disabled = true;
-      cancel.disabled = true;
-      try {
-        await action(candidate);
-        token = candidate;
-        dialog.close();
-      } catch (error) {
-        message.textContent = error.message || '無法取得教材，請稍後再試。';
-      } finally {
-        submit.disabled = false;
-        cancel.disabled = false;
-      }
-    };
-  }
   async function openProtected(action) {
-    if (token) {
-      try { await action(token); return; }
-      catch (error) {
-        if (!error.auth) { window.alert(error.message); return; }
-        token = '';
-      }
-    }
-    ensureDialog();
-    pending = action;
-    dialog.querySelector('[role="status"]').textContent = '';
-    if (!dialog.open) dialog.showModal();
-    dialog.querySelector('input').focus();
+    try { await action(); } catch (error) { window.alert(error.message || '無法載入教材。'); }
   }
   function wrapPanel(name, level) {
     const original = window[name];
@@ -143,8 +74,8 @@
       const container = noteContainer(level, subject);
       if (!container || !Object.hasOwn(container, topic)) return original.apply(this, arguments);
       if (loaded.has(key)) return original.apply(this, arguments);
-      noteActions.set(key, async code => {
-        const response = await getFile(id, code);
+      noteActions.set(key, async () => {
+        const response = await getFile(id);
         const notes = await response.json();
         if (!Array.isArray(notes) || !notes.every(item => typeof item === 'string')) {
           throw new Error('教材格式無效。');
@@ -153,7 +84,7 @@
         loaded.add(key);
         if (typeof window.render === 'function') window.render({ preserveScroll: true });
       });
-      return '<div class="tab-panel protected-note-panel"><p>此單元重點需輸入閱覽碼。</p>' +
+      return '<div class="tab-panel protected-note-panel"><p>點選即可載入本單元學習重點。</p>' +
         '<button type="button" data-protected-note="' + encodeURIComponent(key) + '">開啟學習重點</button></div>';
     };
   }
@@ -183,20 +114,30 @@
       if (action) void openProtected(action);
       return;
     }
-    const anchor = event.target.closest?.('a[href]');
-    const file = anchor && mappedFile(anchor);
-    if (!file) return;
-    event.preventDefault();
-    void openProtected(async code => {
-      const response = await getFile(file.id, code);
-      const objectUrl = URL.createObjectURL(await response.blob());
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = file.name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
-    });
   }
+  function rewriteLinks(rootNode) {
+    const anchors = rootNode.matches?.('a[href]') ? [rootNode] : [];
+    anchors.push(...(rootNode.querySelectorAll?.('a[href]') || []));
+    for (const anchor of anchors) {
+      const file = mappedFile(anchor);
+      if (file) anchor.href = fileUrl(file.id);
+      else {
+        let url;
+        try { url = new URL(anchor.href, location.href); } catch { continue; }
+        if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname + 'files/')) continue;
+        if (!/\.(pdf|png|jpe?g|webp|gif|txt)$/i.test(url.pathname)) continue;
+      }
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.removeAttribute('download');
+    }
+  }
+  rewriteLinks(document);
+  new MutationObserver(records => {
+    for (const record of records) for (const node of record.addedNodes) {
+      if (node.nodeType === Node.ELEMENT_NODE) rewriteLinks(node);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('click', handleClick, true);
   document.addEventListener('auxclick', handleClick, true);
   if (Object.keys(manifest.notes || {}).length && typeof window.render === 'function') {

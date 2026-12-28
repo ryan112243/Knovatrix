@@ -25,8 +25,8 @@
 <body>
 <main>
   <h1 id="title">Knovatrix 檔案管理</h1>
-  <p>存取碼只保留在目前頁面的記憶體中，重新整理後需再次輸入。</p>
-  <section>
+  <p id="loginHelp">管理碼只保留在目前頁面的記憶體中，重新整理後需再次輸入。</p>
+  <section id="loginSection">
     <h2>登入</h2>
     <form id="login">
       <label>存取碼 <input id="token" type="password" autocomplete="off" required minlength="32"></label>
@@ -42,6 +42,7 @@
         </select>
       </label>
       <label>選擇檔案 <input id="file" type="file" required></label>
+      <label><input id="public" type="checkbox"> 上傳後公開，學生可直接查看</label>
       <small>單檔上限 20 MiB。上傳後清單可能需要稍候才會更新。</small>
       <p><button>上傳檔案</button></p>
     </form>
@@ -55,16 +56,20 @@
 </main>
 <script>
   const isAdmin = location.pathname === '/admin';
-  const base = isAdmin ? '/admin/files' : '/api/files';
+  const base = isAdmin ? '/admin/files' : '/public/files';
   const el = id => document.getElementById(id);
   let token = '';
   let cursor = null;
-  if (!isAdmin) el('title').textContent = 'Knovatrix 檔案閱覽';
+  if (!isAdmin) {
+    el('title').textContent = 'Knovatrix 檔案閱覽';
+    el('loginHelp').hidden = true;
+    el('loginSection').hidden = true;
+  }
   function setStatus(message) { el('status').textContent = message; }
   async function call(path, options = {}) {
     const response = await fetch(path, {
       ...options,
-      headers: { Authorization: 'Bearer ' + token },
+      headers: isAdmin ? { Authorization: 'Bearer ' + token } : {},
       cache: 'no-store'
     });
     if (!response.ok) {
@@ -91,10 +96,37 @@
       const li = document.createElement('li');
       const description = document.createElement('span');
       description.textContent = (file.category || '其他') + ' · ' + (file.name || file.id) + ' ';
-      const button = document.createElement('button');
-      button.textContent = '下載';
-      button.onclick = () => download(file).catch(error => setStatus(error.message));
+      const button = document.createElement(isAdmin ? 'button' : 'a');
+      if (isAdmin) {
+        button.textContent = '下載';
+        button.onclick = () => download(file).catch(error => setStatus(error.message));
+      } else {
+        button.textContent = '開啟新分頁';
+        button.href = base + '/' + file.id;
+        button.target = '_blank';
+        button.rel = 'noopener noreferrer';
+      }
       li.append(description, button);
+      if (isAdmin) {
+        const visibility = document.createElement('span');
+        let published = file.visibility === 'public';
+        visibility.textContent = published ? ' 公開 ' : ' 私有 ';
+        const toggle = document.createElement('button');
+        toggle.textContent = published ? '取消公開' : '公開給學生';
+        toggle.onclick = async () => {
+          toggle.disabled = true;
+          try {
+            await call(base + '/' + file.id + (published ? '/unpublish' : '/publish'), { method: 'POST' });
+            published = !published;
+            file.visibility = published ? 'public' : 'private';
+            visibility.textContent = published ? ' 公開 ' : ' 私有 ';
+            toggle.textContent = published ? '取消公開' : '公開給學生';
+            setStatus('已更新公開狀態。其他地區可能需要稍候才會同步。');
+          } catch (error) { setStatus(error.message); }
+          finally { toggle.disabled = false; }
+        };
+        li.append(visibility, toggle);
+      }
       el('files').append(li);
     }
     cursor = data.cursor;
@@ -125,7 +157,8 @@
     const button = el('upload').querySelector('button');
     button.disabled = true;
     try {
-      const query = new URLSearchParams({ name: file.name, category: el('category').value });
+      const query = new URLSearchParams({ name: file.name, category: el('category').value,
+        visibility: el('public').checked ? 'public' : 'private' });
       await call(base + '?' + query, { method: 'POST', body: file });
       el('file').value = '';
       await load();
@@ -133,6 +166,7 @@
     } catch (error) { setStatus(error.message); }
     finally { button.disabled = false; }
   };
+  if (!isAdmin) load().catch(error => setStatus(error.message));
 </script>
 </body>
 </html>

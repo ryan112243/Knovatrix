@@ -73,3 +73,27 @@ test('CORS is limited to the configured website', async () => {
   }), env);
   assert.equal(other.headers.get('Access-Control-Allow-Origin'), null);
 });
+
+test('published files open without a token and private files remain unavailable', async () => {
+  const env = environment();
+  const upload = await worker.fetch(request('/admin/files?name=lesson.pdf&category=' + encodeURIComponent('題目'), env.ADMIN_TOKEN, {
+    method: 'POST', body: 'sample', headers: { 'Content-Length': '6' },
+  }), env);
+  const { id } = await upload.json();
+  const publicPath = '/public/files/' + id;
+  const adminPath = '/admin/files/' + id;
+  assert.equal((await worker.fetch(request(publicPath), env)).status, 404);
+  assert.equal((await worker.fetch(request(adminPath + '/publish', null, { method: 'POST' }), env)).status, 401);
+  assert.equal((await worker.fetch(request(adminPath + '/publish', env.ADMIN_TOKEN, { method: 'POST' }), env)).status, 200);
+  const response = await worker.fetch(request(publicPath), env);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Content-Type'), 'application/pdf');
+  assert.match(response.headers.get('Content-Disposition'), /^inline;/);
+  assert.equal(await response.text(), 'sample');
+  const list = await worker.fetch(request('/public/files'), env);
+  assert.equal((await list.json()).files[0].id, id);
+  assert.equal((await worker.fetch(request(publicPath, null, { headers: { 'User-Agent': 'GPTBot/1.0' } }), env)).status, 403);
+  assert.equal((await worker.fetch(request(adminPath + '/unpublish', env.ADMIN_TOKEN, { method: 'POST' }), env)).status, 200);
+  assert.equal((await worker.fetch(request(publicPath), env)).status, 404);
+  assert.equal((await (await worker.fetch(request('/public/files'), env)).json()).files.length, 0);
+});

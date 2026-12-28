@@ -90,7 +90,7 @@ const sessionHooks = [
   '  catch (error) { if (!error.cancelled) window.alert(error.message); }',
   '}',
   'function protectedSessionPrompt(renderAgain) {',
-  '  mount(globalNav() + \'<section class="empty-state large"><b>繼續受保護的練習</b><p>輸入閱覽碼以載入作答內容。</p><button class="button" id="resume-protected">載入練習</button></section>\');',
+  '  mount(globalNav() + \'<section class="empty-state large"><b>繼續受保護的練習</b><p>點選按鈕即可載入作答內容。</p><button class="button" id="resume-protected">載入練習</button></section>\');',
   '  root.querySelector("#resume-protected").onclick = async () => {',
   '    try { state.session = await hydrateQuestions(state.session); renderAgain(); }',
   '    catch (error) { if (!error.cancelled) window.alert(error.message); }',
